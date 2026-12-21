@@ -1,0 +1,46 @@
+name: Extract ZIP and Build Forge Mod
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Extract mod ZIP
+        run: |
+          mkdir -p mod_src
+          unzip -o DronKamikaze_Forge_1.20.1.zip -d mod_src
+          if [ -f "mod_src/build.gradle" ]; then
+            SRC_DIR="mod_src"
+          else
+            SRC_DIR=$(find mod_src -maxdepth 2 -name "build.gradle" -exec dirname {} \; | head -n 1)
+          fi
+          echo "SRC_DIR=$SRC_DIR" >> $GITHUB_ENV
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build JAR
+        run: |
+          cd "$SRC_DIR"
+          if [ -f "./gradlew" ]; then
+            chmod +x gradlew
+            ./gradlew build --no-daemon
+          else
+            gradle build --no-daemon
+          fi
+
+      - name: Upload JAR artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DronKamikaze-Forge-1.20.1
+          path: "**/build/libs/*.jar"
